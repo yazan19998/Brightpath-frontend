@@ -21,7 +21,7 @@ const customerPostcode = ref('')
 const customerCountry = ref('United Kingdom')
 const studentName = ref('')
 
-// BOOKING STATUS
+// BOOKING STATUS;/''/aszzzzzzz
 const orderSubmitted = ref(false)
 
 // Switch between lessons and cart
@@ -203,7 +203,7 @@ const sortedLessons = computed(() => {
           </p>
 
           <strong>
-            £{{ lessons.find(lesson => lesson.id === lessonId).price }}
+            AED{{ lessons.find(lesson => lesson.id === lessonId).price }}
           </strong>
         </div>
 
@@ -220,7 +220,7 @@ const sortedLessons = computed(() => {
       <!-- CART TOTAL -->
       <div class="cart-total">
         <h3>Total</h3>
-        <h2>£{{ cartTotal }}</h2>
+        <h2>AED{{ cartTotal }}</h2>
       </div>
 
       <!-- CHECKOUT FORM -->

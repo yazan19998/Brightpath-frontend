@@ -25,7 +25,7 @@ const emit = defineEmits(['add-to-cart'])
       </p>
 
       <div class="lesson-bottom">
-        <strong>£{{ lesson.price }}</strong>
+        <strong>AED {{ lesson.price }}</strong>
 
 <button
   :disabled="lesson.spaces === 0"

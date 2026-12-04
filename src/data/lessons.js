@@ -3,80 +3,80 @@ export const lessons = [
   {
     id: 1,
     subject: 'Mathematics',
-    location: 'Hendon',
-    price: 80,
+    location: 'Dubai Marina, Dubai',
+    price: 180,
     spaces: 5,
     icon: '📐'
   },
   {
     id: 2,
     subject: 'Science',
-    location: 'Colindale',
-    price: 90,
+    location: 'Al Barsha, Dubai',
+    price: 200,
     spaces: 5,
     icon: '🔬'
   },
   {
     id: 3,
     subject: 'English',
-    location: 'Brent Cross',
-    price: 70,
+    location: 'Al Majaz, Sharjah',
+    price: 160,
     spaces: 5,
     icon: '📚'
   },
   {
     id: 4,
     subject: 'Coding',
-    location: 'Hendon',
-    price: 110,
+    location: 'Dubai Silicon Oasis, Dubai',
+    price: 250,
     spaces: 5,
     icon: '💻'
   },
   {
     id: 5,
     subject: 'Art & Design',
-    location: 'Golders Green',
-    price: 65,
+    location: 'Jumeirah, Dubai',
+    price: 170,
     spaces: 5,
     icon: '🎨'
   },
   {
     id: 6,
     subject: 'Music',
-    location: 'Wembley',
-    price: 85,
+    location: 'Downtown Dubai',
+    price: 220,
     spaces: 5,
     icon: '🎵'
   },
   {
     id: 7,
     subject: 'Football',
-    location: 'Colindale',
-    price: 60,
+    location: 'Mirdif, Dubai',
+    price: 140,
     spaces: 5,
     icon: '⚽'
   },
   {
     id: 8,
     subject: 'Robotics',
-    location: 'Harrow',
-    price: 120,
+    location: 'Khalifa City, Abu Dhabi',
+    price: 280,
     spaces: 5,
     icon: '🤖'
   },
   {
     id: 9,
     subject: 'Drama',
-    location: 'Finchley',
-    price: 75,
+    location: 'Al Nuaimiya, Ajman',
+    price: 150,
     spaces: 5,
     icon: '🎭'
   },
   {
     id: 10,
     subject: 'Creative Writing',
-    location: 'Edgware',
-    price: 70,
+    location: 'Business Bay, Dubai',
+    price: 160,
     spaces: 5,
     icon: '✍️'
   }
