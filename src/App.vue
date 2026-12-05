@@ -1,11 +1,55 @@
-
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import LessonCard from './components/lessoncard.vue'
-import { lessons as lessonData } from './data/lessons.js'
+
 
 // LESSON INFORMATION
-const lessons = ref(lessonData)
+
+const lessons = ref([])
+const loading = ref(true)
+const loadError = ref('')
+
+
+// Get lessons from our Express server
+async function loadLessons() {
+  loading.value = true
+  loadError.value = ''
+
+  try {
+    const response = await fetch(
+      'http://localhost:3000/lessons'
+    )
+
+    if (!response.ok) {
+      throw new Error('Failed to load lessons')
+    }
+
+    const data = await response.json()
+    if (!Array.isArray(data)) {
+      throw new Error('Unexpected lesson response')
+    }
+
+    // Convert MongoDB fields to Vue fields
+    lessons.value = data.map(lesson => ({
+      id: lesson._id,
+      subject: lesson.topic,
+      location: lesson.location,
+      price: lesson.price,
+      spaces: lesson.space,
+      icon: lesson.icon
+    }))
+
+  } catch (error) {
+    console.error(error)
+    loadError.value = 'Could not load lessons from the server. Check that Express is running on port 3000.'
+  } finally {
+    loading.value = false
+  }
+}
+
+// Load lessons when the website opens
+onMounted(loadLessons)
+
 
 // SHOPPING CART
 const cart = ref([])
@@ -18,10 +62,10 @@ const customerPhone = ref('')
 const customerAddress = ref('')
 const customerCity = ref('')
 const customerPostcode = ref('')
-const customerCountry = ref('United Kingdom')
+const customerCountry = ref('United Arab Emirates')
 const studentName = ref('')
 
-// BOOKING STATUS;/''/aszzzzzzz
+// BOOKING STATUS
 const orderSubmitted = ref(false)
 
 // Switch between lessons and cart
@@ -203,7 +247,7 @@ const sortedLessons = computed(() => {
           </p>
 
           <strong>
-            AED{{ lessons.find(lesson => lesson.id === lessonId).price }}
+            AED {{ lessons.find(lesson => lesson.id === lessonId).price }}
           </strong>
         </div>
 
@@ -220,7 +264,7 @@ const sortedLessons = computed(() => {
       <!-- CART TOTAL -->
       <div class="cart-total">
         <h3>Total</h3>
-        <h2>AED{{ cartTotal }}</h2>
+        <h2>AED {{ cartTotal }}</h2>
       </div>
 
       <!-- CHECKOUT FORM -->
@@ -346,8 +390,7 @@ const sortedLessons = computed(() => {
           class="success-message"
           role="status"
         >
-          Booking confirmed in this demo!
-          Your details have not yet been saved to a database.
+          Demo only: booking details have not been sent to the database yet.
         </p>
 
       </div>
@@ -369,6 +412,16 @@ const sortedLessons = computed(() => {
 
       <h2>Explore Our Lessons</h2>
 
+
+<p v-if="loading" class="loading-message">
+  Loading lessons...
+</p>
+
+<p v-if="loadError" class="error-message" role="alert">
+  {{ loadError }}
+</p>
+
+
       <!-- SEARCH BAR -->
       <div class="search-box">
         <span class="search-icon">⌕</span>
@@ -382,7 +435,7 @@ const sortedLessons = computed(() => {
       </div>
 
       <!-- SEARCH RESULTS COUNT -->
-      <p class="results-count">
+      <p v-if="!loading && !loadError" class="results-count">
         Showing {{ sortedLessons.length }} lessons
       </p>
 
@@ -408,7 +461,7 @@ const sortedLessons = computed(() => {
 
       <!-- NO SEARCH RESULTS -->
       <div
-        v-if="sortedLessons.length === 0"
+        v-if="!loading && !loadError && sortedLessons.length === 0"
         class="no-results"
       >
         <p>No lessons found.</p>
@@ -422,7 +475,7 @@ const sortedLessons = computed(() => {
       </div>
 
       <!-- LESSON CARDS -->
-      <div class="lesson-grid">
+      <div v-if="!loading && !loadError" class="lesson-grid">
         <LessonCard
           v-for="lesson in sortedLessons"
           :key="lesson.id"
@@ -793,5 +846,19 @@ body {
   .header {
     padding: 16px 5%;
   }
+}
+
+/* MESSAGES FOR LOADING LESSONS */
+.loading-message {
+  color: #64748b;
+  padding: 15px 0;
+}
+
+.error-message {
+  background: #fff0ed;
+  color: #bc4235;
+  padding: 15px;
+  border-radius: 8px;
+  margin-top: 20px;
 }
 </style>
