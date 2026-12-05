@@ -1,35 +1,38 @@
+
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import LessonCard from './components/lessoncard.vue'
 
+// API ADDRESS
+// Render for the published website, localhost for development
+const API_URL = import.meta.env.PROD
+  ? 'https://brightpath-api-m00944544.onrender.com'
+  : 'http://localhost:3000'
 
 // LESSON INFORMATION
-
 const lessons = ref([])
 const loading = ref(true)
 const loadError = ref('')
 
-
-// Get lessons from our Express server
+// Load lessons from Express and MongoDB
 async function loadLessons() {
   loading.value = true
   loadError.value = ''
 
   try {
-    const response = await fetch(
-      'http://localhost:3000/lessons'
-    )
+    const response = await fetch(`${API_URL}/lessons`)
 
     if (!response.ok) {
       throw new Error('Failed to load lessons')
     }
 
     const data = await response.json()
+
     if (!Array.isArray(data)) {
       throw new Error('Unexpected lesson response')
     }
 
-    // Convert MongoDB fields to Vue fields
+    // Convert MongoDB fields into Vue fields
     lessons.value = data.map(lesson => ({
       id: lesson._id,
       subject: lesson.topic,
@@ -40,8 +43,11 @@ async function loadLessons() {
     }))
 
   } catch (error) {
-    console.error(error)
-    loadError.value = 'Could not load lessons from the server. Check that Express is running on port 3000.'
+    console.error('Error loading lessons:', error)
+
+    loadError.value =
+      'Could not load lessons. Please try again later.'
+
   } finally {
     loading.value = false
   }
@@ -49,7 +55,6 @@ async function loadLessons() {
 
 // Load lessons when the website opens
 onMounted(loadLessons)
-
 
 // SHOPPING CART
 const cart = ref([])
@@ -67,28 +72,39 @@ const studentName = ref('')
 
 // BOOKING STATUS
 const orderSubmitted = ref(false)
-
-
 const submittingOrder = ref(false)
 const checkoutError = ref('')
 
-
-// Switch between lessons and cart
+// Switch between catalogue and shopping cart
 function toggleCart() {
+  // After a completed booking, start with an empty cart
+  if (showCart.value && orderSubmitted.value) {
+    cart.value = []
+    orderSubmitted.value = false
+  }
+
   showCart.value = !showCart.value
 }
 
 // Add a lesson to the cart
 function addToCart(lesson) {
-  if (lesson.spaces > 0) {
+  if (lesson.spaces > 0 && !submittingOrder.value) {
     cart.value.push(lesson.id)
+
+    // Temporarily reduce the displayed spaces
     lesson.spaces--
+
     orderSubmitted.value = false
+    checkoutError.value = ''
   }
 }
 
 // Remove a lesson from the cart
 function removeFromCart(index) {
+  if (orderSubmitted.value || submittingOrder.value) {
+    return
+  }
+
   const lessonId = cart.value[index]
 
   const lesson = lessons.value.find(
@@ -100,10 +116,10 @@ function removeFromCart(index) {
   }
 
   cart.value.splice(index, 1)
-  orderSubmitted.value = false
+  checkoutError.value = ''
 }
 
-// Calculate the cart total
+// Calculate shopping cart total
 const cartTotal = computed(() => {
   return cart.value.reduce((total, lessonId) => {
     const lesson = lessons.value.find(
@@ -116,7 +132,7 @@ const cartTotal = computed(() => {
 
 // CHECKOUT VALIDATION
 
-// Name: letters and spaces only
+// Parent name: letters and spaces
 const validName = computed(() => {
   return /^[A-Za-z ]+$/.test(customerName.value.trim())
 })
@@ -126,14 +142,14 @@ const validPhone = computed(() => {
   return /^[0-9]+$/.test(customerPhone.value.trim())
 })
 
-// Email validation
+// Email format
 const validEmail = computed(() => {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
     customerEmail.value.trim()
   )
 })
 
-// Address fields must not be empty
+// Address information
 const validAddress = computed(() => {
   return customerAddress.value.trim() !== '' &&
          customerCity.value.trim() !== '' &&
@@ -141,13 +157,12 @@ const validAddress = computed(() => {
          customerCountry.value !== ''
 })
 
-// Student name validation
+// Student name: letters and spaces
 const validStudent = computed(() => {
   return /^[A-Za-z ]+$/.test(studentName.value.trim())
 })
 
-// Enable checkout when all information is valid
-
+// Enable checkout only when everything is valid
 const canCheckout = computed(() => {
   return validName.value &&
          validPhone.value &&
@@ -159,9 +174,8 @@ const canCheckout = computed(() => {
          !submittingOrder.value
 })
 
-
-
-// Send order to the Express API
+// CHECKOUT
+// Save the order through our Express API
 async function checkout() {
   if (!canCheckout.value) {
     return
@@ -185,36 +199,57 @@ async function checkout() {
   }
 
   try {
-    const response = await fetch(
-      'http://localhost:3000/orders',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(order)
-      }
-    )
+    // Send the booking to Express
+    const response = await fetch(`${API_URL}/orders`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(order)
+    })
 
-    if (!response.ok) {
-      throw new Error('Order could not be saved')
-    }
-
+    // Read the server response
     const result = await response.json()
 
-    console.log('Saved order:', result)
+    if (!response.ok) {
+      // Handle fully booked lessons
+      if (response.status === 409) {
+        cart.value = []
+
+        checkoutError.value =
+          'One or more lessons are fully booked. ' +
+          'Please select your lessons again.'
+
+        await loadLessons()
+        return
+      }
+
+      throw new Error(
+        result.message || 'Order could not be saved'
+      )
+    }
+
+    // The backend has saved the order
+    // and reduced lesson availability
+    console.log('Booking confirmed:', result)
 
     orderSubmitted.value = true
 
+    // Refresh available spaces from MongoDB
+    await loadLessons()
+
   } catch (error) {
-    console.error(error)
+    console.error('Booking error:', error)
+
     checkoutError.value =
-      'Unable to save the order. Please check the server.'
+      'Unable to confirm the booking. ' +
+      'Please check your connection and booking records ' +
+      'before trying again.'
+
   } finally {
     submittingOrder.value = false
   }
 }
-
 
 // SEARCH AND SORTING
 
@@ -226,7 +261,7 @@ const searchText = ref('')
 const sortedLessons = computed(() => {
   const search = searchText.value.toLowerCase().trim()
 
-  // First, filter lessons based on the search
+  // Filter lessons based on search
   const filtered = lessons.value.filter(lesson => {
     return (
       lesson.subject.toLowerCase().includes(search) ||
@@ -236,7 +271,7 @@ const sortedLessons = computed(() => {
     )
   })
 
-  // Then sort the filtered lessons
+  // Sort filtered lessons
   return [...filtered].sort((a, b) => {
     let first = a[sortBy.value]
     let second = b[sortBy.value]
@@ -278,15 +313,14 @@ const sortedLessons = computed(() => {
 
     <!-- SHOPPING CART PAGE -->
     <section v-if="showCart" class="cart-page">
-
       <h2>Your Shopping Cart</h2>
       <p>Review your selected lessons below.</p>
 
-      <div v-if="cart.length === 0">
+      <!-- CART ITEMS -->
+      <div v-if="cart.length === 0 && !orderSubmitted">
         <p>Your cart is empty.</p>
       </div>
 
-      <!-- CART ITEMS -->
       <div
         v-for="(lessonId, index) in cart"
         :key="index"
@@ -309,7 +343,7 @@ const sortedLessons = computed(() => {
         <button
           type="button"
           class="remove-button"
-          :disabled="orderSubmitted"
+          :disabled="orderSubmitted || submittingOrder"
           @click="removeFromCart(index)"
         >
           Remove
@@ -317,14 +351,16 @@ const sortedLessons = computed(() => {
       </div>
 
       <!-- CART TOTAL -->
-      <div class="cart-total">
+      <div v-if="cart.length > 0" class="cart-total">
         <h3>Total</h3>
         <h2>AED {{ cartTotal }}</h2>
       </div>
 
       <!-- CHECKOUT FORM -->
-      <div class="checkout-section">
-
+      <div
+        v-if="cart.length > 0 && !orderSubmitted"
+        class="checkout-section"
+      >
         <h2>Complete Your Booking</h2>
         <p>Please enter your information below.</p>
 
@@ -402,11 +438,11 @@ const sortedLessons = computed(() => {
             id="customerCountry"
             v-model="customerCountry"
           >
-            <option value="United Kingdom">
-              United Kingdom
-            </option>
             <option value="United Arab Emirates">
               United Arab Emirates
+            </option>
+            <option value="United Kingdom">
+              United Kingdom
             </option>
             <option value="Ireland">
               Ireland
@@ -430,38 +466,45 @@ const sortedLessons = computed(() => {
           />
         </div>
 
-
-<button
-  type="button"
-  class="checkout-button"
-  :disabled="!canCheckout"
-  @click="checkout"
->
-  {{ submittingOrder ? 'Submitting...' :
-     orderSubmitted ? 'Order Saved' : 'Confirm Booking' }}
-</button>
-
-
-
-<p
-  v-if="orderSubmitted"
-  class="success-message"
-  role="status"
->
-  Your order has been saved successfully!
-  Lesson availability will be updated in the next stage.
-</p>
-
-<p
-  v-if="checkoutError"
-  class="error-message"
-  role="alert"
->
-  {{ checkoutError }}
-</p>
-
+        <!-- CONFIRM BOOKING -->
+        <button
+          type="button"
+          class="checkout-button"
+          :disabled="!canCheckout"
+          @click="checkout"
+        >
+          {{ submittingOrder ? 'Submitting...' : 'Confirm Booking' }}
+        </button>
 
       </div>
+
+      <!-- BOOKING SUCCESS MESSAGE -->
+      <div
+        v-if="orderSubmitted"
+        class="success-message"
+        role="status"
+      >
+        <h3>Booking Confirmed!</h3>
+        <p>
+          Your order has been saved successfully in MongoDB.
+        </p>
+        <p>
+          The available lesson spaces have also been updated.
+        </p>
+        <p>
+          Thank you for choosing BrightPath Academy!
+        </p>
+      </div>
+
+      <!-- BOOKING ERROR MESSAGE -->
+      <p
+        v-if="checkoutError"
+        class="error-message"
+        role="alert"
+      >
+        {{ checkoutError }}
+      </p>
+
     </section>
 
     <!-- LESSON CATALOGUE -->
@@ -471,7 +514,9 @@ const sortedLessons = computed(() => {
       <section class="intro">
         <p class="eyebrow">EXPLORE & LEARN</p>
 
-        <h2>Discover your next adventure in learning.</h2>
+        <h2>
+          Discover your next adventure in learning.
+        </h2>
 
         <p>
           Find exciting after-school activities for young minds.
@@ -480,15 +525,27 @@ const sortedLessons = computed(() => {
 
       <h2>Explore Our Lessons</h2>
 
+      <!-- LOADING MESSAGE -->
+      <p v-if="loading" class="loading-message" role="status">
+        Loading lessons...
+      </p>
 
-<p v-if="loading" class="loading-message">
-  Loading lessons...
-</p>
+      <!-- ERROR MESSAGE -->
+      <div
+        v-if="loadError"
+        class="error-message"
+        role="alert"
+      >
+        <p>{{ loadError }}</p>
 
-<p v-if="loadError" class="error-message" role="alert">
-  {{ loadError }}
-</p>
-
+        <button
+          type="button"
+          class="retry-button"
+          @click="loadLessons"
+        >
+          Try Again
+        </button>
+      </div>
 
       <!-- SEARCH BAR -->
       <div class="search-box">
@@ -503,7 +560,10 @@ const sortedLessons = computed(() => {
       </div>
 
       <!-- SEARCH RESULTS COUNT -->
-      <p v-if="!loading && !loadError" class="results-count">
+      <p
+        v-if="!loading && !loadError"
+        class="results-count"
+      >
         Showing {{ sortedLessons.length }} lessons
       </p>
 
@@ -543,7 +603,10 @@ const sortedLessons = computed(() => {
       </div>
 
       <!-- LESSON CARDS -->
-      <div v-if="!loading && !loadError" class="lesson-grid">
+      <div
+        v-if="!loading && !loadError"
+        class="lesson-grid"
+      >
         <LessonCard
           v-for="lesson in sortedLessons"
           :key="lesson.id"
@@ -880,10 +943,38 @@ body {
 
 .success-message {
   margin-top: 20px;
-  padding: 15px;
+  padding: 20px;
   background: #e8f7ef;
-  color: #23745b !important;
+  color: #23745b;
   border-radius: 8px;
+}
+
+.success-message h3 {
+  margin-top: 0;
+}
+
+/* LOADING AND ERROR MESSAGES */
+
+.loading-message {
+  color: #64748b;
+  padding: 15px 0;
+}
+
+.error-message {
+  background: #fff0ed;
+  color: #bc4235;
+  padding: 15px;
+  border-radius: 8px;
+  margin-top: 20px;
+}
+
+.retry-button {
+  background: #172b45;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 18px;
+  cursor: pointer;
 }
 
 /* RESPONSIVE DESIGN */
@@ -914,19 +1005,13 @@ body {
   .header {
     padding: 16px 5%;
   }
-}
 
-/* MESSAGES FOR LOADING LESSONS */
-.loading-message {
-  color: #64748b;
-  padding: 15px 0;
-}
+  .header h1 {
+    font-size: 19px;
+  }
 
-.error-message {
-  background: #fff0ed;
-  color: #bc4235;
-  padding: 15px;
-  border-radius: 8px;
-  margin-top: 20px;
+  .container {
+    margin-top: 35px;
+  }
 }
 </style>
