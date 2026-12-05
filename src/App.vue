@@ -68,6 +68,11 @@ const studentName = ref('')
 // BOOKING STATUS
 const orderSubmitted = ref(false)
 
+
+const submittingOrder = ref(false)
+const checkoutError = ref('')
+
+
 // Switch between lessons and cart
 function toggleCart() {
   showCart.value = !showCart.value
@@ -142,6 +147,7 @@ const validStudent = computed(() => {
 })
 
 // Enable checkout when all information is valid
+
 const canCheckout = computed(() => {
   return validName.value &&
          validPhone.value &&
@@ -149,17 +155,66 @@ const canCheckout = computed(() => {
          validAddress.value &&
          validStudent.value &&
          cart.value.length > 0 &&
-         !orderSubmitted.value
+         !orderSubmitted.value &&
+         !submittingOrder.value
 })
 
-// Submit booking (front-end demonstration)
-function checkout() {
+
+
+// Send order to the Express API
+async function checkout() {
   if (!canCheckout.value) {
     return
   }
 
-  orderSubmitted.value = true
+  submittingOrder.value = true
+  checkoutError.value = ''
+
+  // Prepare the customer order
+  const order = {
+    name: customerName.value.trim(),
+    phone: customerPhone.value.trim(),
+    email: customerEmail.value.trim(),
+    address: customerAddress.value.trim(),
+    city: customerCity.value.trim(),
+    postcode: customerPostcode.value.trim(),
+    country: customerCountry.value,
+    studentName: studentName.value.trim(),
+    lessonIDs: [...cart.value],
+    numberOfSpaces: cart.value.length
+  }
+
+  try {
+    const response = await fetch(
+      'http://localhost:3000/orders',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(order)
+      }
+    )
+
+    if (!response.ok) {
+      throw new Error('Order could not be saved')
+    }
+
+    const result = await response.json()
+
+    console.log('Saved order:', result)
+
+    orderSubmitted.value = true
+
+  } catch (error) {
+    console.error(error)
+    checkoutError.value =
+      'Unable to save the order. Please check the server.'
+  } finally {
+    submittingOrder.value = false
+  }
 }
+
 
 // SEARCH AND SORTING
 
@@ -375,23 +430,36 @@ const sortedLessons = computed(() => {
           />
         </div>
 
-        <!-- CONFIRM BOOKING -->
-        <button
-          type="button"
-          class="checkout-button"
-          :disabled="!canCheckout"
-          @click="checkout"
-        >
-          {{ orderSubmitted ? 'Booking Submitted' : 'Confirm Booking' }}
-        </button>
 
-        <p
-          v-if="orderSubmitted"
-          class="success-message"
-          role="status"
-        >
-          Demo only: booking details have not been sent to the database yet.
-        </p>
+<button
+  type="button"
+  class="checkout-button"
+  :disabled="!canCheckout"
+  @click="checkout"
+>
+  {{ submittingOrder ? 'Submitting...' :
+     orderSubmitted ? 'Order Saved' : 'Confirm Booking' }}
+</button>
+
+
+
+<p
+  v-if="orderSubmitted"
+  class="success-message"
+  role="status"
+>
+  Your order has been saved successfully!
+  Lesson availability will be updated in the next stage.
+</p>
+
+<p
+  v-if="checkoutError"
+  class="error-message"
+  role="alert"
+>
+  {{ checkoutError }}
+</p>
+
 
       </div>
     </section>
