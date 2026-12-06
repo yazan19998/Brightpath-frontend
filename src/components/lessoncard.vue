@@ -3,6 +3,7 @@
 defineProps({
   lesson: Object
 })
+
 const emit = defineEmits(['add-to-cart'])
 </script>
 
@@ -10,7 +11,13 @@ const emit = defineEmits(['add-to-cart'])
   <div class="lesson-card">
 
     <div class="lesson-image">
-      <span>{{ lesson.icon }}</span>
+      <img
+        v-if="lesson.image"
+        :src="lesson.image"
+        :alt="lesson.subject"
+      />
+
+      <span v-else>{{ lesson.icon }}</span>
     </div>
 
     <div class="lesson-content">
@@ -27,13 +34,13 @@ const emit = defineEmits(['add-to-cart'])
       <div class="lesson-bottom">
         <strong>AED {{ lesson.price }}</strong>
 
-<button
-  :disabled="lesson.spaces === 0"
-  @click="emit('add-to-cart', lesson)"
->
-  {{ lesson.spaces === 0 ? 'Full' : 'Add to Cart' }}
-</button>
-
+        <button
+          type="button"
+          :disabled="lesson.spaces === 0"
+          @click="emit('add-to-cart', lesson)"
+        >
+          {{ lesson.spaces === 0 ? 'Full' : 'Add to Cart' }}
+        </button>
       </div>
     </div>
 
@@ -46,16 +53,25 @@ const emit = defineEmits(['add-to-cart'])
   border: 1px solid #e8e8e8;
   border-radius: 16px;
   overflow: hidden;
+  width: 100%;
   max-width: 340px;
 }
 
 .lesson-image {
   background: #eaf0f7;
-  height: 150px;
+  width: 100%;
+  height: 180px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 60px;
+}
+
+.lesson-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .lesson-content {
@@ -81,6 +97,7 @@ h3 {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   margin-top: 25px;
 }
 
@@ -98,7 +115,7 @@ button {
   cursor: pointer;
 }
 
-button:hover {
+button:hover:not(:disabled) {
   background: #294769;
 }
 

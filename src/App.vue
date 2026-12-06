@@ -33,14 +33,24 @@ async function loadLessons() {
     }
 
     // Convert MongoDB fields into Vue fields
-    lessons.value = data.map(lesson => ({
-      id: lesson._id,
-      subject: lesson.topic,
-      location: lesson.location,
-      price: lesson.price,
-      spaces: lesson.space,
-      icon: lesson.icon
-    }))
+
+lessons.value = data.map(lesson => {
+  const filename = lesson.topic
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+
+  return {
+    id: lesson._id,
+    subject: lesson.topic,
+    location: lesson.location,
+    price: lesson.price,
+    spaces: lesson.space,
+    icon: lesson.icon,
+    image: `${API_URL}/images/${filename}.svg`
+  }
+})
+
 
   } catch (error) {
     console.error('Error loading lessons:', error)
@@ -486,7 +496,7 @@ const sortedLessons = computed(() => {
       >
         <h3>Booking Confirmed!</h3>
         <p>
-          Your order has been saved successfully in MongoDB.
+          Your order has been saved.
         </p>
         <p>
           The available lesson spaces have also been updated.
